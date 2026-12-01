@@ -221,3 +221,6 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# OpenCelliD ham verisi (büyük dosya, repoya gitmez)
+data/ham/
