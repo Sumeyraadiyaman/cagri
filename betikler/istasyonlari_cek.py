@@ -30,3 +30,13 @@ genis = tum[(tum["lat"] >= 38.0) & (tum["lat"] <= 39.2) &
             (tum["lon"] >= 38.5) & (tum["lon"] <= 40.0)]
 print("Elazığ çevresi (geniş alan, tüm operatörler):", len(genis))
 print(genis["net"].value_counts())
+
+# --- 2023 deprem bölgesi kontrolü ---
+bolgeler = {
+    "Antakya (Hatay)": (36.10, 36.30, 36.05, 36.25),
+    "Kahramanmaraş merkez": (37.50, 37.65, 36.85, 37.00),
+}
+for ad, (lat1, lat2, lon1, lon2) in bolgeler.items():
+    b = tum[(tum["lat"] >= lat1) & (tum["lat"] <= lat2) &
+            (tum["lon"] >= lon1) & (tum["lon"] <= lon2)]
+    print(f"\n{ad}: toplam {len(b)} kayıt, Turkcell {len(b[b['net'] == 1])}")
