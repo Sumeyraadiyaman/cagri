@@ -3,11 +3,13 @@
 Afet anında kendini onaran ağ ve çoklu ajan sistemi.
 Turkcell Yarının Teknoloji Liderleri 2027 – Yapay Zekâ, Veri Bilimi ve Akıllı Sistemler.
 
-Senaryo: Elazığ, 2020 Sivrice depremi.
+**Senaryo:** Hatay (Antakya), 6 Şubat 2023 depremi.
+Sistem şehirden bağımsız tasarlanır. Yeni bir şehir eklemek için sadece yeni bir mahalle dosyası eklenir. Finale kadar Kahramanmaraş eklenmesi planlanıyor.
 
 ## Ekip ve görevler
-- **Sümeyra:** Veri, Gözlemci ajan, Onarıcı ajan
-- **Hatice:** Koordinatör ajan (yaşam izi + LLM raporu), Streamlit arayüzü, araştırma, form metni
+- **Sümeyra:** Veri (mahalleler, istasyonlar, sentetik trafik), Gözlemci ajan, akışın birleştirilmesi, form: teknik altyapı
+- **Nisa:** Onarıcı ajan, KPI ölçümü, form: gelişim durumu ve testler
+- **Hatice:** Koordinatör ajan (yaşam izi, LLM raporu, vatandaş bilgilendirme SMS'i), Streamlit arayüzü, araştırma, form metninin büyük kısmı
 
 ## Klasör yapısı
 - `data/` – CSV dosyaları
@@ -18,6 +20,14 @@ Senaryo: Elazığ, 2020 Sivrice depremi.
 
 ## Veri sözleşmesi
 Sütun adları değiştirilmez. Değişiklik gerekirse önce ekip olarak konuşulur.
+
+### data/mahalleler_<sehir>.csv (örnek: mahalleler_antakya.csv)
+| Sütun | Açıklama |
+|---|---|
+| mahalle | Mahalle adı |
+| lat | Mahalle merkezinin enlemi |
+| lon | Mahalle merkezinin boylamı |
+| nufus | Mahalle nüfusu |
 
 ### data/istasyonlar.csv
 | Sütun | Açıklama |
@@ -52,7 +62,12 @@ Sütun adları değiştirilmez. Değişiklik gerekirse önce ekip olarak konuşu
 | puan | Kararın öncelik puanı |
 | gerekce | Kararın nedeni (açıklanabilirlik için) |
 
+## Ek özellik (zaman kalırsa)
+**Vatandaş bilgilendirme SMS'i:** Koordinatör ajan, kısmen çalışan istasyonlar üzerinden bölgedeki insanlara gönderilecek kısa bir bilgilendirme SMS'i taslağı hazırlar. Örnek: "Bölgenize 2 saat içinde seyyar istasyon ulaşacak. En yakın çekim noktası: X."
+
 ## Çalışma kuralları
-- Her hafta ikimiz de en az bir commit atarız.
+- Çalışmaya başlamadan önce `git pull`, bitirince commit ve `git push`.
+- Her hafta herkes en az bir commit atar.
 - Commit mesajları Türkçe ve açıklayıcı olur.
+- Büyük ham veri dosyaları ve token'lar repoya konmaz.
 - Repo private kalır (patent hedefi).
