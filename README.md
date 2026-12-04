@@ -62,6 +62,15 @@ Sütun adları değiştirilmez. Değişiklik gerekirse önce ekip olarak konuşu
 | puan | Kararın öncelik puanı |
 | gerekce | Kararın nedeni (açıklanabilirlik için) |
 
+### data/senaryo_etiketleri.csv (cevap anahtarı, ajanlar OKUMAZ)
+| Sütun | Açıklama |
+|---|---|
+| istasyon_id | İstasyon kimliği |
+| neden | Gerçek durum: ayakta / hasar / elektrik / asiri_yuk |
+| susma_dakika | Gerçekte sustuğu dakika (ayakta olanlarda boş) |
+
+Bu dosya sadece Gözlemci ajanın doğruluğunu ve KPI'ları ölçmek için kullanılır.
+
 ## Ek özellik (zaman kalırsa)
 **Vatandaş bilgilendirme SMS'i:** Koordinatör ajan, kısmen çalışan istasyonlar üzerinden bölgedeki insanlara gönderilecek kısa bir bilgilendirme SMS'i taslağı hazırlar. Örnek: "Bölgenize 2 saat içinde seyyar istasyon ulaşacak. En yakın çekim noktası: X."
 
