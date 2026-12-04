@@ -224,3 +224,6 @@ __marimo__/
 
 # OpenCelliD ham verisi (büyük dosya, repoya gitmez)
 data/ham/
+
+# Eðitilmiþ model (herkes kendi bilgisayarýnda üretir: python betikler/model_egit.py)
+modeller/
