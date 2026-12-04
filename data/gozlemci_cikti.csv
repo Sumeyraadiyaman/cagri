@@ -1,0 +1,11 @@
+istasyon_id,susma_dakika,neden,guven
+IST002,62,hasar,0.5
+IST003,60,hasar,0.5
+IST006,90,asiri_yuk,0.5
+IST010,212,elektrik,0.5
+IST014,242,elektrik,0.5
+IST016,272,elektrik,0.5
+IST019,61,hasar,0.5
+IST022,200,elektrik,0.5
+IST028,90,asiri_yuk,0.5
+IST036,62,hasar,0.5
