@@ -11,6 +11,23 @@ Sistem şehirden bağımsız tasarlanır. Yeni bir şehir eklemek için sadece y
 - **Nisa:** Onarıcı ajan, KPI ölçümü, form: gelişim durumu ve testler
 - **Hatice:** Koordinatör ajan (yaşam izi, LLM raporu, vatandaş bilgilendirme SMS'i), Streamlit arayüzü, araştırma, form metninin büyük kısmı
 
+## Nasıl çalıştırılır?
+
+Gereksinim: Python 3.10+ ve Git.
+
+```powershell
+git clone https://github.com/Sumeyraadiyaman/cagri.git
+cd cagri
+python -m venv .venv
+.venv\Scripts\activate
+pip install -r requirements.txt
+python calistir.py
+```
+
+`calistir.py` bütün sistemi sırayla çalıştırır: veri üretimi → model eğitimi → Gözlemci → Onarıcı → Koordinatör → ölçüm. Eksik olanları üretir, hazır olanları atlar. Her şeyi baştan üretmek için: `python calistir.py --sifirdan`
+
+Bütün veriler sabit seed ile üretilir. Komutları çalıştıran herkes aynı sonucu alır.
+
 ## Klasör yapısı
 - `data/` – CSV dosyaları
 - `betikler/` – Veri üreten betikler
