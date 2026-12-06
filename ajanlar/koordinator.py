@@ -2,12 +2,14 @@
 Koordinatör ajan
 
 Görevi: Susan istasyonların komşularına bakarak "yaşam izi" arar.
-        Komşusunda trafik artışı olmayan bölgeleri "tamamen sessiz" (öncelikli kurtarma alanı) işaretler.
+        Komşusunda trafik artışı olmayan bölgeleri "tamamen sessiz" (öncelikli kurtarma alanı) işaretler
+        ve tüm bölgeleri kurtarma önceliğine göre sıralar.
 Yöntem: Depremden sonra tüm istasyonlarda trafik artar (herkes yakınını arar). Bu genel artış,
         hiçbir çöken istasyona komşu olmayan "kontrol" istasyonlarından ölçülür ve komşulardaki
         artıştan çıkarılır. Geriye kalan fazlalık yaşam izidir.
 Girdi:  data/istasyonlar.csv, data/trafik.csv, data/gozlemci_cikti.csv
 Çıktı:  data/koordinator_cikti.csv
+        (istasyon_id, mahalle, durum, komsu_artis, oncelik, gerekce)
 """
 import math
 import pandas as pd
@@ -15,6 +17,10 @@ import pandas as pd
 KOMSU_KM = 1.5        # Bu mesafenin içindeki istasyonlar komşu sayılır
 NORMAL_DAKIKA = 30    # İlk 30 dakika "normal gün" (Gözlemci ile aynı)
 PENCERE = 15          # Susmadan sonraki kaç dakikaya bakılacak
+ESIK_PAY = 0.10       # Yaşam izi payı bunun altındaysa bölge "tamamen sessiz"
+NEDEN_AGIRLIK = {"hasar": 3, "elektrik": 2, "asiri_yuk": 1}   # Kurtarma açısından önem
+SESSIZ_CARPAN = 2     # Tamamen sessiz bölgelerin puanı bu kadar artar
+CIKTI = "data/koordinator_cikti.csv"
 
 
 def mesafe_km(lat1, lon1, lat2, lon2):
@@ -68,6 +74,24 @@ def yasam_izi_payi(susan_id, susma_dk, komsular, tablo, genel_oran):
     return fazlalik / susanin_beklenen
 
 
+def sayi_yaz(n):
+    """1560 -> '1.560' (Türkçe binlik ayracı)."""
+    return f"{n:,}".replace(",", ".")
+
+
+def gerekce_yaz(durum, pay, neden, komsu_sayisi, nufus):
+    """Operasyon ekibinin okuyacağı "neden bu bölge?" açıklaması."""
+    if durum == "tamamen_sessiz":
+        if komsu_sayisi == 0:
+            iz = "1,5 km içinde ayakta komşu istasyon yok, bölgeden hiçbir yaşam izi alınamıyor."
+        else:
+            iz = f"Komşu istasyonlarda anlamlı trafik artışı yok (%{pay * 100:.0f}), bölge sessiz."
+    else:
+        iz = (f"Çöken istasyonun trafiğinin %{pay * 100:.0f}'i komşulara geçti: "
+              f"bölgede insanlar iletişim kurmaya çalışıyor.")
+    return f"{iz} Susma nedeni: {neden}. Etkilenen tahmini nüfus: {sayi_yaz(nufus)} kişi."
+
+
 def main():
     istasyonlar = pd.read_csv("data/istasyonlar.csv")
     trafik = pd.read_csv("data/trafik.csv")
@@ -75,6 +99,9 @@ def main():
 
     # Trafiği tabloya çevir: her satır bir dakika, her sütun bir istasyon
     tablo = trafik.pivot(index="dakika", columns="istasyon_id", values="trafik")
+
+    # Her mahallede kaç istasyon var? (Bir istasyonun kapsadığı nüfusu tahmin etmek için)
+    mahalle_istasyon_sayisi = istasyonlar.groupby("mahalle").size()
 
     # 1) Her susan istasyonun komşularını bul
     susan_idler = list(susanlar["istasyon_id"])
@@ -88,15 +115,43 @@ def main():
         tum_komsular.update(komsular)
     kontrol = [i for i in istasyonlar["istasyon_id"]
                if i not in susan_idler and i not in tum_komsular]
-    print("Kontrol istasyonları:", kontrol)
 
-    # 3) Her susan istasyon için yaşam izi payı
+    # 3) Her susan istasyon için yaşam izi, durum, puan ve gerekçe
+    sonuclar = []
     for _, satir in susanlar.iterrows():
         sid = satir["istasyon_id"]
+        bilgi = istasyonlar[istasyonlar["istasyon_id"] == sid].iloc[0]
+        komsular = komsu_listeleri[sid]
+
         oran = genel_artis_orani(satir["susma_dakika"], kontrol, tablo)
-        pay = yasam_izi_payi(sid, satir["susma_dakika"], komsu_listeleri[sid], tablo, oran)
-        print(f"{sid}  neden={satir['neden']:<9}  komşu={len(komsu_listeleri[sid])}  "
-              f"genel_artış=x{oran:.2f}  pay={pay:.2f}")
+        pay = yasam_izi_payi(sid, satir["susma_dakika"], komsular, tablo, oran)
+        durum = "tamamen_sessiz" if pay < ESIK_PAY else "yasam_izi_var"
+
+        nufus = round(bilgi["nufus"] / mahalle_istasyon_sayisi[bilgi["mahalle"]])
+        puan = nufus * NEDEN_AGIRLIK[satir["neden"]]
+        if durum == "tamamen_sessiz":
+            puan *= SESSIZ_CARPAN
+
+        sonuclar.append({
+            "istasyon_id": sid,
+            "mahalle": bilgi["mahalle"],
+            "durum": durum,
+            "komsu_artis": round(pay, 2),
+            "puan": puan,
+            "gerekce": gerekce_yaz(durum, pay, satir["neden"], len(komsular), nufus),
+        })
+
+    # 4) Puana göre sırala, öncelik numarası ver (1 = en acil), kaydet
+    cikti = pd.DataFrame(sonuclar).sort_values("puan", ascending=False)
+    cikti["oncelik"] = range(1, len(cikti) + 1)
+    cikti = cikti[["istasyon_id", "mahalle", "durum", "komsu_artis", "oncelik", "gerekce"]]
+    cikti.to_csv(CIKTI, index=False, encoding="utf-8")
+
+    print(f"Kontrol istasyonları: {kontrol}")
+    print(f"Tamamen sessiz bölge sayısı: {(cikti['durum'] == 'tamamen_sessiz').sum()}")
+    print(cikti[["oncelik", "istasyon_id", "mahalle", "durum", "komsu_artis"]].to_string(index=False))
+    print(f"\nEn acil bölge: {cikti.iloc[0]['gerekce']}")
+    print(f"Kaydedildi: {CIKTI}")
 
 
 if __name__ == "__main__":
