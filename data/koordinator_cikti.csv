@@ -1,0 +1,11 @@
+istasyon_id,mahalle,durum,komsu_artis,oncelik,gerekce
+IST036,Toygarlı,tamamen_sessiz,0.0,1,"1,5 km içinde ayakta komşu istasyon yok, bölgeden hiçbir yaşam izi alınamıyor. Susma nedeni: hasar. Etkilenen tahmini nüfus: 3.027 kişi."
+IST019,Ekinci,yasam_izi_var,0.16,2,Çöken istasyonun trafiğinin %16'i komşulara geçti: bölgede insanlar iletişim kurmaya çalışıyor. Susma nedeni: hasar. Etkilenen tahmini nüfus: 1.464 kişi.
+IST022,Narlıca,yasam_izi_var,0.23,3,Çöken istasyonun trafiğinin %23'i komşulara geçti: bölgede insanlar iletişim kurmaya çalışıyor. Susma nedeni: elektrik. Etkilenen tahmini nüfus: 2.049 kişi.
+IST016,Odabaşı,yasam_izi_var,0.4,4,Çöken istasyonun trafiğinin %40'i komşulara geçti: bölgede insanlar iletişim kurmaya çalışıyor. Susma nedeni: elektrik. Etkilenen tahmini nüfus: 1.533 kişi.
+IST014,Odabaşı,yasam_izi_var,0.21,5,Çöken istasyonun trafiğinin %21'i komşulara geçti: bölgede insanlar iletişim kurmaya çalışıyor. Susma nedeni: elektrik. Etkilenen tahmini nüfus: 1.533 kişi.
+IST028,Sümerler,yasam_izi_var,0.2,6,Çöken istasyonun trafiğinin %20'i komşulara geçti: bölgede insanlar iletişim kurmaya çalışıyor. Susma nedeni: asiri_yuk. Etkilenen tahmini nüfus: 2.836 kişi.
+IST003,Çekmece,yasam_izi_var,0.36,7,Çöken istasyonun trafiğinin %36'i komşulara geçti: bölgede insanlar iletişim kurmaya çalışıyor. Susma nedeni: hasar. Etkilenen tahmini nüfus: 821 kişi.
+IST002,Çekmece,yasam_izi_var,0.37,8,Çöken istasyonun trafiğinin %37'i komşulara geçti: bölgede insanlar iletişim kurmaya çalışıyor. Susma nedeni: hasar. Etkilenen tahmini nüfus: 821 kişi.
+IST010,Harbiye,yasam_izi_var,0.15,9,Çöken istasyonun trafiğinin %15'i komşulara geçti: bölgede insanlar iletişim kurmaya çalışıyor. Susma nedeni: elektrik. Etkilenen tahmini nüfus: 1.082 kişi.
+IST006,Çekmece,yasam_izi_var,0.67,10,Çöken istasyonun trafiğinin %67'i komşulara geçti: bölgede insanlar iletişim kurmaya çalışıyor. Susma nedeni: asiri_yuk. Etkilenen tahmini nüfus: 821 kişi.
