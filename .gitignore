@@ -227,3 +227,8 @@ data/ham/
 
 # Eðitilmiþ model (herkes kendi bilgisayarýnda üretir: python betikler/model_egit.py)
 modeller/
+
+# Ajan çýktýlarý (calistir.py her seferinde yeniden üretir)
+data/gozlemci_cikti.csv
+data/onarici_cikti.csv
+data/koordinator_cikti.csv

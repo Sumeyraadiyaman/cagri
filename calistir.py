@@ -6,7 +6,7 @@ Kullanım:
     python calistir.py --sifirdan   # Veriyi ve modeli baştan üretir
 
 Akış:
-    veri (istasyonlar, trafik) -> model -> Gözlemci -> Onarıcı -> Koordinatör -> ölçüm
+    veri (istasyonlar, trafik) -> model -> Gözlemci -> Koordinatör -> Onarıcı -> ölçüm
 Henüz yazılmamış bir ajan varsa atlanır, akış devam eder.
 """
 import os
@@ -22,8 +22,8 @@ ADIMLAR = [
     ("Trafik senaryosu üretiliyor", "betikler/trafik_uret.py", "data/trafik.csv"),
     ("Gözlemci modeli eğitiliyor", "betikler/model_egit.py", "modeller/gozlemci_model.joblib"),
     ("Gözlemci ajan", "ajanlar/gozlemci.py", None),
-    ("Onarıcı ajan", "ajanlar/onarici.py", None),
-    ("Koordinatör ajan", "ajanlar/koordinator.py", None),
+    ("Koordinatör ajan", "ajanlar/koordinator.py", None),   # Önce sessiz bölgeleri bulur...
+    ("Onarıcı ajan", "ajanlar/onarici.py", None),           # ...Onarıcı bu bilgiyi kullanır
     ("Gözlemci ölçümü", "betikler/gozlemci_kontrol.py", None),
 ]
 
