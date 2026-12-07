@@ -37,6 +37,9 @@ Bütün veriler sabit seed ile üretilir. Komutları çalıştıran herkes aynı
 
 ## Veri sözleşmesi
 Sütun adları değiştirilmez. Değişiklik gerekirse önce ekip olarak konuşulur.
+Akış sırası: Gözlemci → Koordinatör → Onarıcı. Onarıcı, Koordinatör'ün çıktısını kullanabilir.
+
+Ajan çıktıları (`gozlemci_cikti.csv`, `koordinator_cikti.csv`, `onarici_cikti.csv`) Git'e konmaz. `python calistir.py` bunları her seferinde yeniden üretir.
 
 ### data/mahalleler_<sehir>.csv (örnek: mahalleler_antakya.csv)
 | Sütun | Açıklama |
@@ -70,6 +73,16 @@ Sütun adları değiştirilmez. Değişiklik gerekirse önce ekip olarak konuşu
 | susma_dakika | Susmanın tespit edildiği dakika |
 | neden | hasar / elektrik / asiri_yuk |
 | guven | Tahminin güven skoru (0–1) |
+
+### data/koordinator_cikti.csv
+| Sütun | Açıklama |
+|---|---|
+| istasyon_id | Susan istasyon |
+| mahalle | Bulunduğu mahalle |
+| durum | tamamen_sessiz / yasam_izi_var |
+| komsu_artis | Çöken istasyonun trafiğinin komşulara geçen payı (0.4 = %40) |
+| oncelik | Kurtarma önceliği (1 = en acil) |
+| gerekce | Kararın nedeni |
 
 ### data/onarici_cikti.csv
 | Sütun | Açıklama |
