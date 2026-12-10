@@ -11,6 +11,7 @@ Neden -> kaynak türü:
     hasar     -> seyyar baz istasyonu (istasyon kullanılamaz durumda)
     elektrik  -> jeneratör (istasyon sağlam, sadece güç yok)
     asiri_yuk -> kaynak gönderilmez, kapasite önceliklendirilir (önce acil arama ve SMS)
+Güveni 0.6'nın altındaki kararların gerekçesine "[KONTROL GEREKLİ]" eklenir (insan kontrolü).
 
 Kullanım:
     python ajanlar/onarici.py          # Gerçek veriyle (data/)
@@ -26,6 +27,7 @@ TUR_ACIKLAMASI = {
     "seyyar": "İstasyon hasarlı ve kullanılamaz durumda, seyyar baz istasyonu gerekiyor.",
     "jenerator": "İstasyon sağlam, sadece güç yok, jeneratör yeterli.",
 }
+GUVEN_ESIGI = 0.6   # Bunun altındaki kararlar insan kontrolüne işaretlenir
 VERI_KLASORU = "data/sahte" if "--sahte" in sys.argv else "data"
 
 
@@ -39,10 +41,13 @@ def puanla(istasyonlar, gozlemci):
 
 def gerekce_yaz(ist, tur, sira, toplam):
     """Bir kararın nedenini insanın okuyabileceği bir cümleyle yazar."""
-    return (f"{ist['mahalle']} mahallesi, {ist['susma_dakika']}. dakikada sustu "
-            f"(neden: {ist['neden']}, güven: {ist['guven']}). {TUR_ACIKLAMASI[tur]} "
-            f"Etkilenen nüfus: {ist['nufus']}. Puan: {ist['puan']:.0f}, "
-            f"bu kaynak türünde öncelik sırası {sira}/{toplam}.")
+    metin = (f"{ist['mahalle']} mahallesi, {ist['susma_dakika']}. dakikada sustu "
+             f"(neden: {ist['neden']}, güven: {ist['guven']}). {TUR_ACIKLAMASI[tur]} "
+             f"Etkilenen nüfus: {ist['nufus']}. Puan: {ist['puan']:.0f}, "
+             f"bu kaynak türünde öncelik sırası {sira}/{toplam}.")
+    if ist["guven"] < GUVEN_ESIGI:
+        metin = "[KONTROL GEREKLİ] " + metin
+    return metin
 
 
 def kaynak_dagit(susanlar):
