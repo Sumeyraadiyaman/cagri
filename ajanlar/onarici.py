@@ -1,13 +1,16 @@
 """
-Onarıcı ajan (v1)
+Onarıcı ajan (v2)
 
 Görevi: Susan istasyonlara öncelik puanı verir, sınırlı kaynakları (seyyar baz istasyonu,
-jeneratör) en yüksek puanlı istasyonlara dağıtır ve her kararın gerekçesini yazar.
+jeneratör) nedene uygun türde ve en yüksek puanlı istasyonlara dağıtır, her kararın gerekçesini yazar.
 Girdi:  data/istasyonlar.csv, data/gozlemci_cikti.csv
 Çıktı:  data/onarici_cikti.csv  (kaynak, hedef_istasyon_id, puan, gerekce)
 
-v1: puan = nüfus x hasar puanı. Kaynaklar türüne bakılmadan puan sırasına göre dağıtılır.
-    Nedene göre kaynak türü seçimi (elektrik -> jeneratör, hasar -> seyyar) v2'de eklenecek.
+Puan = nüfus x neden katsayısı x güven
+Neden -> kaynak türü:
+    hasar     -> seyyar baz istasyonu (istasyon kullanılamaz durumda)
+    elektrik  -> jeneratör (istasyon sağlam, sadece güç yok)
+    asiri_yuk -> kaynak gönderilmez, kapasite önceliklendirilir (önce acil arama ve SMS)
 
 Kullanım:
     python ajanlar/onarici.py          # Gerçek veriyle (data/)
@@ -16,51 +19,52 @@ Kullanım:
 import sys
 import pandas as pd
 
-SEYYAR_SAYISI = 3
-JENERATOR_SAYISI = 5
+KAYNAK_SAYISI = {"seyyar": 3, "jenerator": 5}
+NEDEN_KATSAYISI = {"hasar": 1.0, "elektrik": 1.0, "asiri_yuk": 0.0}
+KAYNAK_TURU = {"hasar": "seyyar", "elektrik": "jenerator"}   # asiri_yuk yok: kaynak gönderilmez
+TUR_ACIKLAMASI = {
+    "seyyar": "İstasyon hasarlı ve kullanılamaz durumda, seyyar baz istasyonu gerekiyor.",
+    "jenerator": "İstasyon sağlam, sadece güç yok, jeneratör yeterli.",
+}
 VERI_KLASORU = "data/sahte" if "--sahte" in sys.argv else "data"
-
-
-def hasar_puani(satir):
-    """Şimdilik Gözlemci'nin güven skoru kullanılıyor. (Ekip kararına göre değişebilir.)"""
-    return satir["guven"]
-
-
-def kaynak_listesi():
-    """['seyyar_1', 'seyyar_2', ..., 'jenerator_1', ...] listesini üretir."""
-    seyyarlar = [f"seyyar_{i}" for i in range(1, SEYYAR_SAYISI + 1)]
-    jeneratorler = [f"jenerator_{i}" for i in range(1, JENERATOR_SAYISI + 1)]
-    return seyyarlar + jeneratorler
 
 
 def puanla(istasyonlar, gozlemci):
     """Susan istasyonlara nüfus bilgisini ekler, puan verir, büyükten küçüğe sıralar."""
     susanlar = gozlemci.merge(istasyonlar[["istasyon_id", "mahalle", "nufus"]], on="istasyon_id", how="left")
-    susanlar["puan"] = susanlar["nufus"] * susanlar.apply(hasar_puani, axis=1)
+    katsayi = susanlar["neden"].map(NEDEN_KATSAYISI)
+    susanlar["puan"] = susanlar["nufus"] * katsayi * susanlar["guven"]
     return susanlar.sort_values("puan", ascending=False, kind="stable").reset_index(drop=True)
 
 
-def gerekce_yaz(ist, sira, toplam):
+def gerekce_yaz(ist, tur, sira, toplam):
     """Bir kararın nedenini insanın okuyabileceği bir cümleyle yazar."""
     return (f"{ist['mahalle']} mahallesi, {ist['susma_dakika']}. dakikada sustu "
-            f"(neden: {ist['neden']}, güven: {ist['guven']}). "
-            f"Etkilenen nüfus: {ist['nufus']}. Puan: {ist['puan']:.0f}, öncelik sırası {sira}/{toplam}.")
+            f"(neden: {ist['neden']}, güven: {ist['guven']}). {TUR_ACIKLAMASI[tur]} "
+            f"Etkilenen nüfus: {ist['nufus']}. Puan: {ist['puan']:.0f}, "
+            f"bu kaynak türünde öncelik sırası {sira}/{toplam}.")
 
 
 def kaynak_dagit(susanlar):
-    """En yüksek puanlı istasyon ilk kaynağı alır, kaynaklar bitene kadar devam eder."""
-    kaynaklar = kaynak_listesi()
-    adet = min(len(kaynaklar), len(susanlar))
+    """Her kaynak türünü, o türe ihtiyacı olan istasyonlar arasında puan sırasıyla dağıtır."""
     kararlar = []
-    for i in range(adet):
-        ist = susanlar.iloc[i]
-        kararlar.append({
-            "kaynak": kaynaklar[i],
-            "hedef_istasyon_id": ist["istasyon_id"],
-            "puan": round(ist["puan"], 1),
-            "gerekce": gerekce_yaz(ist, i + 1, len(susanlar)),
-        })
-    return pd.DataFrame(kararlar, columns=["kaynak", "hedef_istasyon_id", "puan", "gerekce"])
+    bekleyenler = []
+    for neden, tur in KAYNAK_TURU.items():
+        adaylar = susanlar[susanlar["neden"] == neden]   # puanla() zaten sıraladı
+        for i in range(len(adaylar)):
+            ist = adaylar.iloc[i]
+            if i < KAYNAK_SAYISI[tur]:
+                kararlar.append({
+                    "kaynak": f"{tur}_{i + 1}",
+                    "hedef_istasyon_id": ist["istasyon_id"],
+                    "puan": round(ist["puan"], 1),
+                    "gerekce": gerekce_yaz(ist, tur, i + 1, len(adaylar)),
+                })
+            else:
+                bekleyenler.append(ist["istasyon_id"])
+    cikti = pd.DataFrame(kararlar, columns=["kaynak", "hedef_istasyon_id", "puan", "gerekce"])
+    cikti = cikti.sort_values("puan", ascending=False, kind="stable").reset_index(drop=True)
+    return cikti, bekleyenler
 
 
 if __name__ == "__main__":
@@ -69,11 +73,14 @@ if __name__ == "__main__":
     gozlemci = pd.read_csv(f"{VERI_KLASORU}/gozlemci_cikti.csv")
 
     susanlar = puanla(istasyonlar, gozlemci)
-    cikti = kaynak_dagit(susanlar)
+    cikti, bekleyenler = kaynak_dagit(susanlar)
     cikti.to_csv(f"{VERI_KLASORU}/onarici_cikti.csv", index=False)
 
-    print(f"Susan istasyon: {len(susanlar)}, dağıtılan kaynak: {len(cikti)} / {len(kaynak_listesi())}")
+    toplam_kaynak = sum(KAYNAK_SAYISI.values())
+    print(f"Susan istasyon: {len(susanlar)}, dağıtılan kaynak: {len(cikti)} / {toplam_kaynak}")
     print(cikti[["kaynak", "hedef_istasyon_id", "puan"]].to_string(index=False))
-    kaynaksiz = susanlar.iloc[len(cikti):]
-    if len(kaynaksiz) > 0:
-        print("Kaynak yetmediği için bekleyen:", ", ".join(kaynaksiz["istasyon_id"]))
+    if bekleyenler:
+        print("Kaynak yetmediği için bekleyen:", ", ".join(bekleyenler))
+    asiri_yuk = susanlar.loc[susanlar["neden"] == "asiri_yuk", "istasyon_id"]
+    if len(asiri_yuk) > 0:
+        print("Aşırı yük (kaynak gönderilmez, kapasite önceliklendirilir):", ", ".join(asiri_yuk))
