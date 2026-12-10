@@ -2,7 +2,8 @@
 Onarıcı ajan (v2)
 
 Görevi: Susan istasyonlara öncelik puanı verir, sınırlı kaynakları (seyyar baz istasyonu,
-jeneratör) nedene uygun türde ve en yüksek puanlı istasyonlara dağıtır, her kararın gerekçesini yazar.
+jeneratör) nedene uygun türde ve en yüksek puanlı istasyonlara dağıtır, bataryası bitecek
+istasyonları tahmin eder ve her kararın gerekçesini yazar.
 Girdi:  data/istasyonlar.csv, data/gozlemci_cikti.csv
 Çıktı:  data/onarici_cikti.csv  (kaynak, hedef_istasyon_id, puan, gerekce)
 
@@ -11,7 +12,14 @@ Neden -> kaynak türü:
     hasar     -> seyyar baz istasyonu (istasyon kullanılamaz durumda)
     elektrik  -> jeneratör (istasyon sağlam, sadece güç yok)
     asiri_yuk -> kaynak gönderilmez, kapasite önceliklendirilir (önce acil arama ve SMS)
+
 Güveni 0.6'nın altındaki kararların gerekçesine "[KONTROL GEREKLİ]" eklenir (insan kontrolü).
+
+Batarya tahmini (önleyici jeneratör):
+    Henüz susmamış istasyonlar için tahmini kapanma dakikası = deprem dakikası + batarya_saat x 60.
+    Varsayım: bölgede şebeke elektriği kesik (en kötü senaryo).
+    Elektrik istasyonlarından artan jeneratörler, önleyici puanı en yüksek ayakta istasyonlara gider.
+    Önleyici puan = nüfus / batarya_saat (bataryası yarı sürede biten istasyon iki kat acil).
 
 Kullanım:
     python ajanlar/onarici.py          # Gerçek veriyle (data/)
@@ -28,6 +36,8 @@ TUR_ACIKLAMASI = {
     "jenerator": "İstasyon sağlam, sadece güç yok, jeneratör yeterli.",
 }
 GUVEN_ESIGI = 0.6   # Bunun altındaki kararlar insan kontrolüne işaretlenir
+DEPREM_DAKIKA = 60
+SUTUNLAR = ["kaynak", "hedef_istasyon_id", "puan", "gerekce"]
 VERI_KLASORU = "data/sahte" if "--sahte" in sys.argv else "data"
 
 
@@ -67,9 +77,38 @@ def kaynak_dagit(susanlar):
                 })
             else:
                 bekleyenler.append(ist["istasyon_id"])
-    cikti = pd.DataFrame(kararlar, columns=["kaynak", "hedef_istasyon_id", "puan", "gerekce"])
-    cikti = cikti.sort_values("puan", ascending=False, kind="stable").reset_index(drop=True)
-    return cikti, bekleyenler
+    return kararlar, bekleyenler
+
+
+def batarya_tahmini(istasyonlar, gozlemci):
+    """Henüz susmamış istasyonların bataryasının ne zaman biteceğini tahmin eder."""
+    ayakta = istasyonlar[~istasyonlar["istasyon_id"].isin(gozlemci["istasyon_id"])].copy()
+    ayakta["tahmini_kapanma"] = (DEPREM_DAKIKA + ayakta["batarya_saat"] * 60).round().astype(int)
+    ayakta["puan"] = ayakta["nufus"] / ayakta["batarya_saat"]
+    return ayakta.sort_values("puan", ascending=False, kind="stable").reset_index(drop=True)
+
+
+def onleyici_gerekce(ist):
+    """Önleyici jeneratör kararının gerekçesini yazar."""
+    return (f"{ist['mahalle']} mahallesi, istasyon henüz ayakta. Batarya {ist['batarya_saat']} saat; "
+            f"şebeke elektriği gelmezse tahminen {ist['tahmini_kapanma']}. dakikada kapanacak. "
+            f"Önleyici jeneratör. Risk altındaki nüfus: {ist['nufus']}. "
+            f"Puan (nüfus / batarya saati): {ist['puan']:.0f}.")
+
+
+def onleyici_dagit(ayakta, kullanilan):
+    """Elektrik istasyonlarından artan jeneratörleri bataryası en acil ayakta istasyonlara gönderir."""
+    bos = KAYNAK_SAYISI["jenerator"] - kullanilan
+    kararlar = []
+    for i in range(min(bos, len(ayakta))):
+        ist = ayakta.iloc[i]
+        kararlar.append({
+            "kaynak": f"jenerator_{kullanilan + i + 1}",
+            "hedef_istasyon_id": ist["istasyon_id"],
+            "puan": round(ist["puan"], 1),
+            "gerekce": onleyici_gerekce(ist),
+        })
+    return kararlar
 
 
 if __name__ == "__main__":
@@ -78,7 +117,14 @@ if __name__ == "__main__":
     gozlemci = pd.read_csv(f"{VERI_KLASORU}/gozlemci_cikti.csv")
 
     susanlar = puanla(istasyonlar, gozlemci)
-    cikti, bekleyenler = kaynak_dagit(susanlar)
+    kararlar, bekleyenler = kaynak_dagit(susanlar)
+
+    kullanilan = sum(k["kaynak"].startswith("jenerator") for k in kararlar)
+    ayakta = batarya_tahmini(istasyonlar, gozlemci)
+    kararlar += onleyici_dagit(ayakta, kullanilan)
+
+    cikti = pd.DataFrame(kararlar, columns=SUTUNLAR)
+    cikti = cikti.sort_values("puan", ascending=False, kind="stable").reset_index(drop=True)
     cikti.to_csv(f"{VERI_KLASORU}/onarici_cikti.csv", index=False)
 
     toplam_kaynak = sum(KAYNAK_SAYISI.values())
@@ -89,3 +135,7 @@ if __name__ == "__main__":
     asiri_yuk = susanlar.loc[susanlar["neden"] == "asiri_yuk", "istasyon_id"]
     if len(asiri_yuk) > 0:
         print("Aşırı yük (kaynak gönderilmez, kapasite önceliklendirilir):", ", ".join(asiri_yuk))
+
+    print("\nBataryası en erken bitecek ayakta istasyonlar (şebeke elektriği gelmezse):")
+    erken = ayakta.sort_values("tahmini_kapanma", kind="stable").head(3)
+    print(erken[["istasyon_id", "mahalle", "batarya_saat", "tahmini_kapanma"]].to_string(index=False))
