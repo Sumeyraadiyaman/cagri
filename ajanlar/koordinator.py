@@ -87,8 +87,8 @@ def gerekce_yaz(durum, pay, neden, komsu_sayisi, nufus):
         else:
             iz = f"Komşu istasyonlarda anlamlı trafik artışı yok (%{pay * 100:.0f}), bölge sessiz."
     else:
-        iz = (f"Çöken istasyonun trafiğinin %{pay * 100:.0f}'i komşulara geçti: "
-              f"bölgede insanlar iletişim kurmaya çalışıyor.")
+        iz = (f"Komşulara geçen trafik payı: %{pay * 100:.0f}. "
+              f"Bölgede insanlar iletişim kurmaya çalışıyor.")
     return f"{iz} Susma nedeni: {neden}. Etkilenen tahmini nüfus: {sayi_yaz(nufus)} kişi."
 
 
@@ -99,9 +99,6 @@ def main():
 
     # Trafiği tabloya çevir: her satır bir dakika, her sütun bir istasyon
     tablo = trafik.pivot(index="dakika", columns="istasyon_id", values="trafik")
-
-    # Her mahallede kaç istasyon var? (Bir istasyonun kapsadığı nüfusu tahmin etmek için)
-    mahalle_istasyon_sayisi = istasyonlar.groupby("mahalle").size()
 
     # 1) Her susan istasyonun komşularını bul
     susan_idler = list(susanlar["istasyon_id"])
@@ -127,7 +124,7 @@ def main():
         pay = yasam_izi_payi(sid, satir["susma_dakika"], komsular, tablo, oran)
         durum = "tamamen_sessiz" if pay < ESIK_PAY else "yasam_izi_var"
 
-        nufus = round(bilgi["nufus"] / mahalle_istasyon_sayisi[bilgi["mahalle"]])
+        nufus = int(bilgi["nufus"])   # istasyonlar.csv'deki nüfus zaten istasyon başına
         puan = nufus * NEDEN_AGIRLIK[satir["neden"]]
         if durum == "tamamen_sessiz":
             puan *= SESSIZ_CARPAN
