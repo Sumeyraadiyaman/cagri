@@ -1,0 +1,8 @@
+istasyon_id,mahalle,durum,komsu_artis,oncelik,gerekce
+IST904,Sahte-B,tamamen_sessiz,0.0,1,Sahte test: komşu istasyon yok.
+IST901,Sahte-A,yasam_izi_var,0.3,2,Sahte test: komşularda trafik artışı var.
+IST903,Sahte-B,yasam_izi_var,0.25,3,Sahte test: komşularda trafik artışı var.
+IST905,Sahte-C,yasam_izi_var,0.2,4,Sahte test: komşularda trafik artışı var.
+IST902,Sahte-A,yasam_izi_var,0.18,5,Sahte test: komşularda trafik artışı var.
+IST907,Sahte-D,yasam_izi_var,0.4,6,Sahte test: komşularda trafik artışı var.
+IST906,Sahte-C,yasam_izi_var,0.15,7,Sahte test: komşularda trafik artışı var.
