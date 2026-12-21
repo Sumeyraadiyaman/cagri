@@ -25,6 +25,7 @@ ADIMLAR = [
     ("Koordinatör ajan", "ajanlar/koordinator.py", None),   # Önce sessiz bölgeleri bulur...
     ("Onarıcı ajan", "ajanlar/onarici.py", None),           # ...Onarıcı bu bilgiyi kullanır
     ("Gözlemci ölçümü", "betikler/gozlemci_kontrol.py", None),
+    ("Onarıcı ölçümü", "betikler/onarici_kontrol.py", None),
 ]
 
 

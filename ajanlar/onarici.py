@@ -24,6 +24,9 @@ Batarya tahmini (önleyici jeneratör):
     Elektrik istasyonlarından artan jeneratörler, önleyici puanı en yüksek ayakta istasyonlara gider.
     Önleyici puan = nüfus / batarya_saat (bataryası yarı sürede biten istasyon iki kat acil).
 
+Kaynak almayan istasyonlar (aşırı yük ve kaynak yetmeyenler) de dosyaya kaynak = "yok" ile
+yazılır; gerekçede neden kaynak gitmediği açıklanır. Bu satırlar dosyanın en altındadır.
+
 Kullanım:
     python ajanlar/onarici.py          # Gerçek veriyle (data/)
     python ajanlar/onarici.py --sahte  # Test verisiyle (data/sahte/)
@@ -39,9 +42,11 @@ TUR_ACIKLAMASI = {
     "seyyar": "İstasyon hasarlı ve kullanılamaz durumda, seyyar baz istasyonu gerekiyor.",
     "jenerator": "İstasyon sağlam, sadece güç yok, jeneratör yeterli.",
 }
+TUR_ADI = {"seyyar": "seyyar baz istasyonu", "jenerator": "jeneratör"}
 SESSIZ_BOLGE_BONUSU = 2.0   # Koordinatör "tamamen_sessiz" derse puan bu sayıyla çarpılır
 GUVEN_ESIGI = 0.6           # Bunun altındaki kararlar insan kontrolüne işaretlenir
 DEPREM_DAKIKA = 60
+KAYNAK_YOK = "yok"
 SUTUNLAR = ["kaynak", "hedef_istasyon_id", "puan", "gerekce"]
 VERI_KLASORU = "data/sahte" if "--sahte" in sys.argv else "data"
 
@@ -65,6 +70,13 @@ def puanla(istasyonlar, gozlemci, koordinator):
     return susanlar.sort_values("puan", ascending=False, kind="stable").reset_index(drop=True)
 
 
+def guven_etiketi(metin, ist):
+    """Gözlemci'nin güveni eşiğin altındaysa gerekçenin başına [KONTROL GEREKLİ] ekler."""
+    if ist["guven"] < GUVEN_ESIGI:
+        return "[KONTROL GEREKLİ] " + metin
+    return metin
+
+
 def gerekce_yaz(ist, tur, sira, toplam):
     """Bir kararın nedenini insanın okuyabileceği bir cümleyle yazar."""
     metin = (f"{ist['mahalle']} mahallesi, {ist['susma_dakika']}. dakikada sustu "
@@ -73,29 +85,50 @@ def gerekce_yaz(ist, tur, sira, toplam):
              f"bu kaynak türünde öncelik sırası {sira}/{toplam}.")
     if ist["durum"] == "tamamen_sessiz":
         metin += f" Koordinatör: tamamen sessiz bölge, yaşam izi yok, puan x{SESSIZ_BOLGE_BONUSU:g}."
-    if ist["guven"] < GUVEN_ESIGI:
-        metin = "[KONTROL GEREKLİ] " + metin
     return metin
 
 
 def kaynak_dagit(susanlar):
-    """Her kaynak türünü, o türe ihtiyacı olan istasyonlar arasında puan sırasıyla dağıtır."""
+    """Her kaynak türünü, o türe ihtiyacı olan istasyonlar arasında puan sırasıyla dağıtır.
+    Kaynak yetmeyen istasyonlar kaynak = "yok" satırıyla yazılır."""
     kararlar = []
     bekleyenler = []
     for neden, tur in KAYNAK_TURU.items():
         adaylar = susanlar[susanlar["neden"] == neden]   # puanla() zaten sıraladı
         for i in range(len(adaylar)):
             ist = adaylar.iloc[i]
+            gerekce = gerekce_yaz(ist, tur, i + 1, len(adaylar))
             if i < KAYNAK_SAYISI[tur]:
-                kararlar.append({
-                    "kaynak": f"{tur}_{i + 1}",
-                    "hedef_istasyon_id": ist["istasyon_id"],
-                    "puan": round(ist["puan"], 1),
-                    "gerekce": gerekce_yaz(ist, tur, i + 1, len(adaylar)),
-                })
+                kaynak = f"{tur}_{i + 1}"
             else:
+                kaynak = KAYNAK_YOK
+                gerekce += (f" Kaynak yetmedi (toplam {TUR_ADI[tur]}: {KAYNAK_SAYISI[tur]}, "
+                            f"hepsi öncelik sırasında önde olan istasyonlara verildi). Bu istasyon sırada bekliyor.")
                 bekleyenler.append(ist["istasyon_id"])
+            kararlar.append({
+                "kaynak": kaynak,
+                "hedef_istasyon_id": ist["istasyon_id"],
+                "puan": round(ist["puan"], 1),
+                "gerekce": guven_etiketi(gerekce, ist),
+            })
     return kararlar, bekleyenler
+
+
+def asiri_yuk_kararlari(susanlar):
+    """Aşırı yükteki istasyonlar için kaynak = "yok" satırları üretir."""
+    kararlar = []
+    for _, ist in susanlar[susanlar["neden"] == "asiri_yuk"].iterrows():
+        metin = (f"{ist['mahalle']} mahallesi, {ist['susma_dakika']}. dakikada sustu "
+                 f"(neden: asiri_yuk, güven: {ist['guven']}). İstasyon sağlam ama aşırı yük altında. "
+                 f"Kaynak gönderilmez, kalan kapasite önceliklendirilir (önce acil arama ve SMS). "
+                 f"Etkilenen nüfus: {ist['nufus']}.")
+        kararlar.append({
+            "kaynak": KAYNAK_YOK,
+            "hedef_istasyon_id": ist["istasyon_id"],
+            "puan": round(ist["puan"], 1),
+            "gerekce": guven_etiketi(metin, ist),
+        })
+    return kararlar
 
 
 def batarya_tahmini(istasyonlar, gozlemci):
@@ -141,13 +174,17 @@ if __name__ == "__main__":
     kullanilan = sum(k["kaynak"].startswith("jenerator") for k in kararlar)
     ayakta = batarya_tahmini(istasyonlar, gozlemci)
     kararlar += onleyici_dagit(ayakta, kullanilan)
+    kararlar += asiri_yuk_kararlari(susanlar)
 
     cikti = pd.DataFrame(kararlar, columns=SUTUNLAR)
-    cikti = cikti.sort_values("puan", ascending=False, kind="stable").reset_index(drop=True)
+    cikti["_yok"] = cikti["kaynak"] == KAYNAK_YOK   # "yok" satırları en alta
+    cikti = (cikti.sort_values(["_yok", "puan"], ascending=[True, False], kind="stable")
+                  .drop(columns="_yok").reset_index(drop=True))
     cikti.to_csv(f"{VERI_KLASORU}/onarici_cikti.csv", index=False)
 
+    dagitilan = (cikti["kaynak"] != KAYNAK_YOK).sum()
     toplam_kaynak = sum(KAYNAK_SAYISI.values())
-    print(f"Susan istasyon: {len(susanlar)}, dağıtılan kaynak: {len(cikti)} / {toplam_kaynak}")
+    print(f"Susan istasyon: {len(susanlar)}, dağıtılan kaynak: {dagitilan} / {toplam_kaynak}")
     print(cikti[["kaynak", "hedef_istasyon_id", "puan"]].to_string(index=False))
     if bekleyenler:
         print("Kaynak yetmediği için bekleyen:", ", ".join(bekleyenler))
