@@ -16,11 +16,12 @@ import pandas as pd
 
 KOMSU_KM = 1.5        # Bu mesafenin içindeki istasyonlar komşu sayılır
 NORMAL_DAKIKA = 30    # İlk 30 dakika "normal gün" (Gözlemci ile aynı)
-PENCERE = 15          # Susmadan sonraki kaç dakikaya bakılacak
+PENCERE = 60          # Susmadan sonraki kaç dakikaya bakılacak (15'te gürültü yanlış "sessiz" alarmı veriyordu)
 ESIK_PAY = 0.10       # Yaşam izi payı bunun altındaysa bölge "tamamen sessiz"
 NEDEN_AGIRLIK = {"hasar": 3, "elektrik": 2, "asiri_yuk": 1}   # Kurtarma açısından önem
 SESSIZ_CARPAN = 2     # Tamamen sessiz bölgelerin puanı bu kadar artar
 CIKTI = "data/koordinator_cikti.csv"
+SUTUNLAR = ["istasyon_id", "mahalle", "durum", "komsu_artis", "oncelik", "gerekce"]
 
 
 def mesafe_km(lat1, lon1, lat2, lon2):
@@ -92,10 +93,11 @@ def gerekce_yaz(durum, pay, neden, komsu_sayisi, nufus):
     return f"{iz} Susma nedeni: {neden}. Etkilenen tahmini nüfus: {sayi_yaz(nufus)} kişi."
 
 
-def main():
-    istasyonlar = pd.read_csv("data/istasyonlar.csv")
-    trafik = pd.read_csv("data/trafik.csv")
-    susanlar = pd.read_csv("data/gozlemci_cikti.csv")
+def koordine_et(istasyonlar, trafik, susanlar):
+    """Koordinatör'ün bütün işi. Dosya okumaz ve yazmaz, bu yüzden başka betiklerden de çağrılabilir.
+    (çıktı tablosu, kontrol istasyonları listesi) döndürür."""
+    if len(susanlar) == 0:
+        return pd.DataFrame(columns=SUTUNLAR), []
 
     # Trafiği tabloya çevir: her satır bir dakika, her sütun bir istasyon
     tablo = trafik.pivot(index="dakika", columns="istasyon_id", values="trafik")
@@ -138,11 +140,22 @@ def main():
             "gerekce": gerekce_yaz(durum, pay, satir["neden"], len(komsular), nufus),
         })
 
-    # 4) Puana göre sırala, öncelik numarası ver (1 = en acil), kaydet
+    # 4) Puana göre sırala, öncelik numarası ver (1 = en acil)
     cikti = pd.DataFrame(sonuclar).sort_values("puan", ascending=False)
     cikti["oncelik"] = range(1, len(cikti) + 1)
-    cikti = cikti[["istasyon_id", "mahalle", "durum", "komsu_artis", "oncelik", "gerekce"]]
+    return cikti[SUTUNLAR].reset_index(drop=True), kontrol
+
+
+def main():
+    istasyonlar = pd.read_csv("data/istasyonlar.csv")
+    trafik = pd.read_csv("data/trafik.csv")
+    susanlar = pd.read_csv("data/gozlemci_cikti.csv")
+
+    cikti, kontrol = koordine_et(istasyonlar, trafik, susanlar)
     cikti.to_csv(CIKTI, index=False, encoding="utf-8")
+    if len(cikti) == 0:
+        print("Susan istasyon yok.")
+        return
 
     print(f"Kontrol istasyonları: {kontrol}")
     print(f"Tamamen sessiz bölge sayısı: {(cikti['durum'] == 'tamamen_sessiz').sum()}")
