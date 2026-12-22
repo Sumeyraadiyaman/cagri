@@ -24,14 +24,14 @@ pip install -r requirements.txt
 python calistir.py
 ```
 
-`calistir.py` bütün sistemi sırayla çalıştırır: veri üretimi → model eğitimi → Gözlemci → Onarıcı → Koordinatör → ölçüm. Eksik olanları üretir, hazır olanları atlar. Her şeyi baştan üretmek için: `python calistir.py --sifirdan`
+`calistir.py` bütün sistemi sırayla çalıştırır: veri üretimi → model eğitimi → Gözlemci → Koordinatör → Onarıcı → ölçüm. Eksik olanları üretir, hazır olanları atlar. Her şeyi baştan üretmek için: `python calistir.py --sifirdan`
 
 Bütün veriler sabit seed ile üretilir. Komutları çalıştıran herkes aynı sonucu alır.
 
 ## Klasör yapısı
 - `data/` – CSV dosyaları
 - `betikler/` – Veri üreten betikler
-- `ajanlar/` – Gözlemci, Onarıcı, Koordinatör ajanları
+- `ajanlar/` – Gözlemci, Koordinatör, Onarıcı ajanları
 - `arayuz/` – Streamlit ekranı
 - `docs/` – Form metinleri ve notlar
 
