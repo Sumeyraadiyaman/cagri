@@ -232,3 +232,5 @@ modeller/
 data/gozlemci_cikti.csv
 data/onarici_cikti.csv
 data/koordinator_cikti.csv
+
+data/sahte/onarici_cikti.csv
