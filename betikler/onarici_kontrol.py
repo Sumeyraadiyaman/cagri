@@ -109,32 +109,50 @@ def fark_cumlesi(a, b):
 
 
 def senaryo_olc(istasyonlar, nufus, seed, model, rng):
-    """Bir görülmemiş senaryoda tüm akışı çalıştırır, ajanı ve rakipleri ölçer."""
+    """Bir görülmemiş senaryoda tüm akışı çalıştırır, ajanı ve rakipleri ölçer.
+    (senaryo sonucu, istasyon bazında karar kayıtları) döndürür."""
     trafik, etiket = senaryo_uret(istasyonlar, seed, cesitli=True)
     gozlemci = gozlemle(trafik, model)
     koordinator, _ = koordine_et(istasyonlar, trafik, gozlemci)
     gercek = dict(zip(etiket["istasyon_id"], etiket["neden"]))
     sessiz = set(koordinator.loc[koordinator["durum"] == "tamamen_sessiz", "istasyon_id"])
     tahmin = dict(zip(gozlemci["istasyon_id"], gozlemci["neden"]))
+    coken = etiket["neden"].isin(COKUS_NEDENLERI)
 
     sonuc = {
         "seed": seed,
-        "coken": int(etiket["neden"].isin(COKUS_NEDENLERI).sum()),
+        "coken": int(coken.sum()),
+        "kacirilan": int((coken & ~etiket["istasyon_id"].isin(gozlemci["istasyon_id"])).sum()),
         "en_iyi": en_iyi_olasi(gercek, nufus),
         "sessiz_toplam": len(sessiz),
         "sessiz_asiri": sum(tahmin.get(i) == "asiri_yuk" for i in sessiz),
     }
+    ajan_alanlar = set()
     for bonus in BONUSLAR:
         atamalar = ajan_atamalari(istasyonlar, gozlemci, koordinator, bonus)
         sonuc[f"ajan_x{bonus:g}"] = donen_nufus(atamalar, gercek, nufus)
         sonuc[f"sessiz_x{bonus:g}"] = len(sessiz & {ist_id for _, ist_id in atamalar})
+        if bonus == onarici.SESSIZ_BOLGE_BONUSU:
+            ajan_alanlar = {ist_id for _, ist_id in atamalar}
 
     susan_idler = gozlemci["istasyon_id"].to_numpy()
     sonuc["bilmeden"] = np.mean([donen_nufus(rastgele_turu_bilmeden(susan_idler, rng), gercek, nufus)
                                  for _ in range(TEKRAR_SENARYO)])
     sonuc["bilerek"] = np.mean([donen_nufus(rastgele_turu_bilerek(gozlemci, rng), gercek, nufus)
                                 for _ in range(TEKRAR_SENARYO)])
-    return sonuc
+
+    kayitlar = []
+    for _, satir in gozlemci.iterrows():
+        kayitlar.append({
+            "seed": seed,
+            "istasyon_id": satir["istasyon_id"],
+            "tahmin": satir["neden"],
+            "gercek": gercek.get(satir["istasyon_id"]),
+            "guven": satir["guven"],
+            "etiketli": satir["guven"] < onarici.GUVEN_ESIGI,
+            "kaynak_aldi": satir["istasyon_id"] in ajan_alanlar,
+        })
+    return sonuc, kayitlar
 
 
 if __name__ == "__main__":
@@ -210,7 +228,9 @@ if __name__ == "__main__":
     print(f"\n5) GÖRÜLMEMİŞ {len(SENARYO_SEEDLERI)} SENARYO (seed {SENARYO_SEEDLERI[0]}-{SENARYO_SEEDLERI[-1]}, "
           f"tüm akış baştan, rastgele yöntemler senaryo başına {TEKRAR_SENARYO} tekrar)")
     model = joblib.load(MODEL_YOLU)
-    df = pd.DataFrame([senaryo_olc(istasyonlar, nufus, seed, model, rng) for seed in SENARYO_SEEDLERI])
+    olcumler = [senaryo_olc(istasyonlar, nufus, seed, model, rng) for seed in SENARYO_SEEDLERI]
+    df = pd.DataFrame([sonuc for sonuc, _ in olcumler])
+    kayit = pd.DataFrame([k for _, kayitlar in olcumler for k in kayitlar])
     t = df.sum(numeric_only=True)
     b = f"{onarici.SESSIZ_BOLGE_BONUSU:g}"
 
@@ -246,3 +266,27 @@ if __name__ == "__main__":
     print(f"   Tamamen sessiz istasyon: {S} | kaynak alan: {A} | aşırı yük (kural gereği kaynak yok): {X} "
           f"| kaynak yetmeyen: {S - A - X}")
     print(f"   Kaynak gönderilebilen sessiz istasyonlarda başarı: {A} / {S - X}")
+    
+    # 6) İnsan kontrolü: [KONTROL GEREKLİ] etiketi işe yarıyor mu?
+    kayit["dogru"] = kayit["tahmin"] == kayit["gercek"]
+    yanlis = kayit[~kayit["dogru"]]
+    etiketli = kayit[kayit["etiketli"]]
+    yanlis_kaynak = yanlis[yanlis["kaynak_aldi"]]
+
+    print(f"\n6) İNSAN KONTROLÜ: [KONTROL GEREKLİ] ETİKETİ "
+          f"({len(SENARYO_SEEDLERI)} senaryo, güven eşiği {onarici.GUVEN_ESIGI:g})")
+    print(f"   Gözlemci tespiti (Onarıcı kararı): {len(kayit)} | doğru neden: {int(kayit['dogru'].sum())} "
+          f"| yanlış: {len(yanlis)} | hiç bulunamayan çöken istasyon: {int(t['kacirilan'])}")
+    print(f"   Etiketlenen karar: {len(etiketli)} / {len(kayit)}")
+    if len(etiketli) > 0:
+        print(f"   Etiketlenenlerden Gözlemci'nin gerçekten yanıldığı: {int((~etiketli['dogru']).sum())} / {len(etiketli)}")
+    if len(yanlis) > 0:
+        print(f"   Yanlış tahminlerden etiketlenen: {int(yanlis['etiketli'].sum())} / {len(yanlis)}")
+    print(f"   Yanlış tahminle kaynak alan istasyon: {len(yanlis_kaynak)} "
+          f"(etiketli olan: {int(yanlis_kaynak['etiketli'].sum())})")
+
+    if len(yanlis) > 0:
+        print("\n   Yanlış tahminler (gercek = ayakta ise yanlış alarm):")
+        goster = yanlis[["seed", "istasyon_id", "tahmin", "gercek", "guven", "etiketli", "kaynak_aldi"]].copy()
+        goster[["etiketli", "kaynak_aldi"]] = goster[["etiketli", "kaynak_aldi"]].replace({True: "evet", False: "hayır"})
+        print("   " + goster.to_string(index=False).replace("\n", "\n   "))
